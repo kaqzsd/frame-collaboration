@@ -1,0 +1,22 @@
+.site-heading{display:flex;align-items:center;gap:18px;min-width:0;flex-shrink:0}
+a.site-home-link{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid #dce4d5;border-radius:9px;background:#f4f7ef;color:#45603e;font-size:12px;font-weight:500;letter-spacing:0;white-space:nowrap;flex-shrink:0;transition:background .15s,border-color .15s}
+a.site-home-link:hover{background:#e8efdf;border-color:#b8c9aa}
+a.site-home-link:focus-visible{outline:2px solid #64834e;outline-offset:3px}
+a.site-home-link-dark{background:#1e291d;border-color:#3e5035;color:#c3f77b}
+a.site-home-link-dark:hover{background:#2b3b24;border-color:#7c9b60}
+a.site-home-link-dark:focus-visible{outline-color:#c3f77b}
+.topbar{flex-wrap:wrap;gap:16px}
+.topbar .account{margin-left:auto}
+@media(max-width:720px){
+  .site-heading,.pc-topbar>.site-heading{gap:12px}
+  a.site-home-link{padding:0 10px;font-size:11px;gap:6px}
+  .topbar .account{width:100%;max-width:none;justify-content:flex-start;margin:0}
+  .topbar .account-actions{justify-content:flex-start}
+  .pc-topbar{height:auto;min-height:76px;padding-top:12px;padding-bottom:12px;flex-wrap:wrap}
+  .pc-topbar .pc-brand-sub{display:none}
+  .pc-topbar .pc-user{max-width:84px}
+  .pdl-nav .pdl-logo>span{display:none}
+  .pdl-nav .pdl-logo>div{font-size:19px}
+  .pdl-guest-nav{padding-bottom:17px}
+}
+@media(prefers-reduced-motion:reduce){a.site-home-link{transition:none}}

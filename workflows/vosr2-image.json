@@ -1,0 +1,54 @@
+{
+  "2": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "input.jpg"
+    }
+  },
+  "4": {
+    "class_type": "VOSR2ModelLoader",
+    "inputs": {
+      "model": "VOSR2",
+      "dtype": "bf16"
+    }
+  },
+  "5": {
+    "class_type": "VOSR2Upscale",
+    "inputs": {
+      "model": [
+        "4",
+        0
+      ],
+      "image": [
+        "2",
+        0
+      ],
+      "upscale": [
+        "7",
+        0
+      ],
+      "seed": 42,
+      "color_alignment": "wavelet",
+      "tile_size": 512,
+      "tile_overlap": 64,
+      "vae_tile_size": 1024,
+      "vae_tile_overlap": 128
+    }
+  },
+  "6": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "5",
+        0
+      ],
+      "filename_prefix": "webplatform/result"
+    }
+  },
+  "7": {
+    "class_type": "easy int",
+    "inputs": {
+      "value": 4
+    }
+  }
+}

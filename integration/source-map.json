@@ -1,0 +1,386 @@
+{
+  "format": 1,
+  "imported_at": "2026-11-04",
+  "files": {
+    "THIRD-PARTY-NOTICES.txt": {
+      "platform_path": "THIRD-PARTY-NOTICES.txt",
+      "baseline_sha256": "182831d648bd0b239857c19fc7a7716fe3b9324bca4df868223996d46ff4e3cf"
+    },
+    "constraints-tested.txt": {
+      "platform_path": "constraints-tested.txt",
+      "baseline_sha256": "deb820e67dcd43e38bb3c218d09e13fea8c52fc6b98de661eb96e0e544c1e302"
+    },
+    "distribution/windows/ConnectionAssistant.cs": {
+      "platform_path": "distribution/windows/ConnectionAssistant.cs",
+      "baseline_sha256": "2fbcdd6b544c1e1b1042bf301eb65828207020d387d3bda2dedc5bb168fb72f5"
+    },
+    "distribution/windows/GUI-README.txt": {
+      "platform_path": "distribution/windows/GUI-README.txt",
+      "baseline_sha256": "780827a0226500fcfde8bb2f3369965cfc9dd68e2bfe8412551258581e56783f"
+    },
+    "distribution/windows/Install.ps1": {
+      "platform_path": "distribution/windows/Install.ps1",
+      "baseline_sha256": "d87ab9a26a82c7b162cf98a2fc2e54c296322ef624c84941c5adb3e3614c9ee4"
+    },
+    "distribution/windows/README.txt": {
+      "platform_path": "distribution/windows/README.txt",
+      "baseline_sha256": "957e7b616072cb5d5d39c47e3689916eebf68c7f2cfd2f96028c3e8f89c32e5f"
+    },
+    "distribution/windows/Update.ps1": {
+      "platform_path": "distribution/windows/Update.ps1",
+      "baseline_sha256": "514b993a7dd80b3cecad24c35ad5c6db73e4f996cb4051dcd11a6ecbee12a1f9"
+    },
+    "distribution/windows/requirements-test.txt": {
+      "platform_path": "distribution/windows/requirements-test.txt",
+      "baseline_sha256": "af5be42aac057ecfe6eb4833a8b948eac1874ad3862ad016a696934586a5410c"
+    },
+    "distribution/windows/requirements.txt": {
+      "platform_path": "distribution/windows/requirements.txt",
+      "baseline_sha256": "84a869ce0ab453cbdb7dbf81622ea2bc4eaddcc182528fbaacba09365df9446d"
+    },
+    "migrations/env.py": {
+      "platform_path": "migrations/env.py",
+      "baseline_sha256": "3fb033c0ce163280df290fdcd9f80e8f5f25a2bd6d064c5037cad4c2f1e2a86b"
+    },
+    "migrations/versions/0001_initial.py": {
+      "platform_path": "migrations/versions/0001_initial.py",
+      "baseline_sha256": "e122459f98b75cc003b731f279005a8307b61ed9b8ee3a6d9544a4f23c90d822"
+    },
+    "migrations/versions/0002_generation_parameters.py": {
+      "platform_path": "migrations/versions/0002_generation_parameters.py",
+      "baseline_sha256": "cf3cde96a03964df6e35edfb119c52b1a9518ad88e2d8ebff227126fe77fb363"
+    },
+    "migrations/versions/0003_invited_accounts.py": {
+      "platform_path": "migrations/versions/0003_invited_accounts.py",
+      "baseline_sha256": "e1a5c1e94fa77721961e949858f86b179352895643352046783b708cba732534"
+    },
+    "migrations/versions/0004_upscale_media.py": {
+      "platform_path": "migrations/versions/0004_upscale_media.py",
+      "baseline_sha256": "e592eb339228d6c379a361b76c664f1d48a99dd0d7fe7914984cfcc5c08cb8d1"
+    },
+    "migrations/versions/0005_reference_images.py": {
+      "platform_path": "migrations/versions/0005_reference_images.py",
+      "baseline_sha256": "81f93896b60bab1b6c4bbf08ba665462086b87b7ac63983a0efd3aaeff77b3df"
+    },
+    "migrations/versions/0006_shopping_requests.py": {
+      "platform_path": "migrations/versions/0006_shopping_requests.py",
+      "baseline_sha256": "d1397e0835d0cdf6ed058321ab6e42e580ceaaa34134782a1cebefc0472539bc"
+    },
+    "migrations/versions/0007_projects.py": {
+      "platform_path": "migrations/versions/0007_projects.py",
+      "baseline_sha256": "ac636d575f701929b55a24651d6abf5f46460a7cc86f05fd080bdf1beb7bbba0"
+    },
+    "migrations/versions/0008_project_executors.py": {
+      "platform_path": "migrations/versions/0008_project_executors.py",
+      "baseline_sha256": "76418b9b97062eac1c43eab64e4d32407291a194ded0fd41eb93a849964e3b71"
+    },
+    "migrations/versions/0009_project_hosts.py": {
+      "platform_path": "migrations/versions/0009_project_hosts.py",
+      "baseline_sha256": "c49b2971877b2241d134fbc5aebebdfbc2e6b9920d7991886f36f617614d671a"
+    },
+    "migrations/versions/0010_private_models.py": {
+      "platform_path": "migrations/versions/0010_private_models.py",
+      "baseline_sha256": "2601f8b1b1982da033f6fe415605e28043fa54c12f7d04e30fdc489fe46a7c2c"
+    },
+    "migrations/versions/0011_reasoning_effort.py": {
+      "platform_path": "migrations/versions/0011_reasoning_effort.py",
+      "baseline_sha256": "831a04ed6123ae2ea66a1607c9f80aa4deb9b662058fb61beda428f7e9fba30b"
+    },
+    "project_worker/__init__.py": {
+      "platform_path": "project_worker/__init__.py",
+      "baseline_sha256": "b3345a269ccafbb18d636b26129ad8bb7f156975c2dbc369210ede21a691e133"
+    },
+    "project_worker/__main__.py": {
+      "platform_path": "project_worker/__main__.py",
+      "baseline_sha256": "650ee54bf1821285cfb7c1b41614f89d7fff52be78c93f34f687a7e9b2a4653c"
+    },
+    "project_worker/desktop.py": {
+      "platform_path": "project_worker/desktop.py",
+      "baseline_sha256": "1f81c1de5255ab5ea81ee08928eaba810d94f754bc4157297705bae3cc1ba8d2"
+    },
+    "project_worker/executor.py": {
+      "platform_path": "project_worker/executor.py",
+      "baseline_sha256": "a5b293b9bdf6101ee774b0ebe4382c00d1307f4e5fefdd81d9e2a943c4b119fd"
+    },
+    "project_worker/failures.py": {
+      "platform_path": "project_worker/failures.py",
+      "baseline_sha256": "2523daece148428b44b22be325a1a6d084a86755bcdc1cfbc695503af71fe1fb"
+    },
+    "project_worker/gui_bridge.py": {
+      "platform_path": "project_worker/gui_bridge.py",
+      "baseline_sha256": "be04144b857fffcbc467f8b4664040002525ad13b96b1a91eca5bd868c9306b7"
+    },
+    "project_worker/image_delivery.py": {
+      "platform_path": "project_worker/image_delivery.py",
+      "baseline_sha256": "4ad4b076963776fbe26f7285aac09bf4eb4d8e65d8c12706270df11569a9c848"
+    },
+    "project_worker/install_cli.py": {
+      "platform_path": "project_worker/install_cli.py",
+      "baseline_sha256": "49a7d975b6a1f84db184ad1d3995ea56e88d6bd0431515b859953c6df8290543"
+    },
+    "project_worker/isolation.py": {
+      "platform_path": "project_worker/isolation.py",
+      "baseline_sha256": "aa5d02a4c0fbcf9c08c1a0cbb871c35a01c889e9cece99a8f3269174ae6fe770"
+    },
+    "project_worker/local_demo.py": {
+      "platform_path": "project_worker/local_demo.py",
+      "baseline_sha256": "c22d802d0b9bbcdabc8e2ebbb888c4d5c1ebbac7332e1ad2399e6fe92ded925a"
+    },
+    "project_worker/model_catalog.py": {
+      "platform_path": "project_worker/model_catalog.py",
+      "baseline_sha256": "d324795b90ac25221140b3cd7a90d967395f659a82bdcd856923ac0167cb0872"
+    },
+    "project_worker/native.py": {
+      "platform_path": "project_worker/native.py",
+      "baseline_sha256": "ddb650d5064e25da8cc12390cdba82d016f54474dba79c90009adc8ce8d1dc04"
+    },
+    "project_worker/native_files.py": {
+      "platform_path": "project_worker/native_files.py",
+      "baseline_sha256": "d9c49a6c30b972dfce066f3a518df670202c6da6f4a1995c8dcaad21b6db0223"
+    },
+    "project_worker/processes.py": {
+      "platform_path": "project_worker/processes.py",
+      "baseline_sha256": "ecfdf6373007f7099120276582c80d1ff2ba4c1112e093a951d4973e888e61bb"
+    },
+    "project_worker/selftest.py": {
+      "platform_path": "project_worker/selftest.py",
+      "baseline_sha256": "5a2a91de3f376f1e5f81fea10661be32953128fb9d2bf929198f4fcf647a9d6a"
+    },
+    "project_worker/transport.py": {
+      "platform_path": "project_worker/transport.py",
+      "baseline_sha256": "4ea7edd1f7978266e90202b96e6890a5266148a4b8034fd5d8061b061f301e17"
+    },
+    "project_worker/worker.py": {
+      "platform_path": "project_worker/worker.py",
+      "baseline_sha256": "f40cfa066968fd1d05923ca8f53ea2f1a299a711119be94014545696e35caa45"
+    },
+    "pyproject.toml": {
+      "platform_path": "pyproject.toml",
+      "baseline_sha256": "1524877e6dc78380fe240439651a1a195d74cf65a382ba4a5320b927f86c1ed8"
+    },
+    "remote_platform/__init__.py": {
+      "platform_path": "remote_platform/__init__.py",
+      "baseline_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "remote_platform/accounts.py": {
+      "platform_path": "remote_platform/accounts.py",
+      "baseline_sha256": "79a2272878baa8e7886e605e25cf27213245f4e282c40f399465110b5fbbb844"
+    },
+    "remote_platform/app.py": {
+      "platform_path": "remote_platform/app.py",
+      "baseline_sha256": "d743a6bafa4e2cc9ce070a7d69ec9a7feb7b451ed6908892331cdd9240a19fdb"
+    },
+    "remote_platform/bootstrap.py": {
+      "platform_path": "remote_platform/bootstrap.py",
+      "baseline_sha256": "0cdb998e159bf2a23325f0cfb3b11173ab9a2533893524b463297a0c0eff1dbf"
+    },
+    "remote_platform/config.py": {
+      "platform_path": "remote_platform/config.py",
+      "baseline_sha256": "6e7fb790b2febda810d2ded1295306939179addfd69248390a6aa3d7541f3ae8"
+    },
+    "remote_platform/database.py": {
+      "platform_path": "remote_platform/database.py",
+      "baseline_sha256": "b77c9554a8632505b205c15188da9d4bb42cf97a189c38aa1030d022352e581f"
+    },
+    "remote_platform/models.py": {
+      "platform_path": "remote_platform/models.py",
+      "baseline_sha256": "cf7ee9e1cc19d2601463be137166006ef1d2f7ef0d68a16cdb41eaebf07e013d"
+    },
+    "remote_platform/pangdonglai_catalog.py": {
+      "platform_path": "remote_platform/pangdonglai_catalog.py",
+      "baseline_sha256": "c86f516c3c71b79cadc9278eb2d0e4892d6fd44149afc749034fea82feaafeb7"
+    },
+    "remote_platform/project_files.py": {
+      "platform_path": "remote_platform/project_files.py",
+      "baseline_sha256": "2f36673c7229eaae00593cf3eb8b76e1c59733287d33dce8e97a39da80ffb5ec"
+    },
+    "remote_platform/project_hosts.py": {
+      "platform_path": "remote_platform/project_hosts.py",
+      "baseline_sha256": "2b5041ab50fd8534cb7430f36dd2d6c2a88c700db52ba9208977078e48a422b7"
+    },
+    "remote_platform/project_models.py": {
+      "platform_path": "remote_platform/project_models.py",
+      "baseline_sha256": "6a124ee16ed6b52da2e8e90205ab631488e48ad460a39f1c60de01286313aeed"
+    },
+    "remote_platform/projects.py": {
+      "platform_path": "remote_platform/projects.py",
+      "baseline_sha256": "3514c1092b5680b1b59772355f00c9a159ce7ad294e32e20af7f9202509d2423"
+    },
+    "remote_platform/schema_v1.py": {
+      "platform_path": "remote_platform/schema_v1.py",
+      "baseline_sha256": "1a87b5087e1bc2ac250d6d093e9f05c832cfb4d882c5aba3138afe6da4a1a3d8"
+    },
+    "remote_platform/service.py": {
+      "platform_path": "remote_platform/service.py",
+      "baseline_sha256": "a9a31817c950bbec3ac47b96371ee9cb32e1c615984f147731d3c2830bfef481"
+    },
+    "remote_platform/shopping.py": {
+      "platform_path": "remote_platform/shopping.py",
+      "baseline_sha256": "ceb3b988946128f337b9c66d5b18b539e222b41e0e88303ab5f1e476b8778ea7"
+    },
+    "remote_platform/workflows.py": {
+      "platform_path": "remote_platform/workflows.py",
+      "baseline_sha256": "bd29f3c4cf3e6ce230cf3f919055b7fc95fa080b9eeff67e563bc85a227b4dd1"
+    },
+    "tests/conftest.py": {
+      "platform_path": "tests/conftest.py",
+      "baseline_sha256": "f28932f22b35053377de3d56d9d067cf782c0310b77f8a6c4e9bea515494cf41"
+    },
+    "tests/test_accounts.py": {
+      "platform_path": "tests/test_accounts.py",
+      "baseline_sha256": "18a13b4dbaef8007f29699b0876780004b7e5c9654a929f2c0a1131ed60bbf0d"
+    },
+    "tests/test_gui_bridge.py": {
+      "platform_path": "tests/test_gui_bridge.py",
+      "baseline_sha256": "04e9823ff3dbf435b85659e98b751ca077ac1b81e35e888c225141ed67abbfe6"
+    },
+    "tests/test_private_accounts_models.py": {
+      "platform_path": "tests/test_private_accounts_models.py",
+      "baseline_sha256": "c88ce78757b898b4b086b14ed6f9ccc6c2f3da85b0ee9be8082bb6b5ddcb191a"
+    },
+    "tests/test_project_chat.py": {
+      "platform_path": "tests/test_project_chat.py",
+      "baseline_sha256": "30cd993ee09f727c1a01c27c7fc6db2b7ed6868787c1ede2797829aa141f7504"
+    },
+    "tests/test_project_connect.py": {
+      "platform_path": "tests/test_project_connect.py",
+      "baseline_sha256": "c4306e72f087d25a1244723e408e77036b1527f033cca76aa616944b8bd0e1d2"
+    },
+    "tests/test_project_connection_loop.py": {
+      "platform_path": "tests/test_project_connection_loop.py",
+      "baseline_sha256": "65375385c6d83980872fa419bdafb9419323c4c97340e585472f9f6088c5f969"
+    },
+    "tests/test_project_executors.py": {
+      "platform_path": "tests/test_project_executors.py",
+      "baseline_sha256": "95db9b061a3b7e033d0e8f189a71e0d626fafe541e2642f1540a6f4e89b2e43d"
+    },
+    "tests/test_project_file_preview.py": {
+      "platform_path": "tests/test_project_file_preview.py",
+      "baseline_sha256": "a9aac07124efbd52a73c493207521dcb9d27f80454d1f750c2badd3ef3d5123c"
+    },
+    "tests/test_project_hosts.py": {
+      "platform_path": "tests/test_project_hosts.py",
+      "baseline_sha256": "90ea7ea8e68b85421d129b43b00e109a6b4b28c88df431894680c844c2d58a5b"
+    },
+    "tests/test_project_image_delivery.py": {
+      "platform_path": "tests/test_project_image_delivery.py",
+      "baseline_sha256": "5cf264d086c2bccaef3205ed2a1efe49bfa6bb6c9d90606c9df634fd9315a00d"
+    },
+    "tests/test_project_native.py": {
+      "platform_path": "tests/test_project_native.py",
+      "baseline_sha256": "6756b7c9cd87cd7d36ab0fbbf28caa810e80b2e67b88b16457ebf58d961b4fc2"
+    },
+    "tests/test_project_reasoning.py": {
+      "platform_path": "tests/test_project_reasoning.py",
+      "baseline_sha256": "94aac05b7bf7d3fefadc422fd8f70c0045d22f68a7a1f3b57d673f8f6d69be13"
+    },
+    "tests/test_project_worker.py": {
+      "platform_path": "tests/test_project_worker.py",
+      "baseline_sha256": "464846cc2d589a2a68a98e9a2a62b0d2df507496cb4cc55beef59b348e3d0515"
+    },
+    "tests/test_projects.py": {
+      "platform_path": "tests/test_projects.py",
+      "baseline_sha256": "06f12f994f234c84cc8e484be456ae394c389cec21ab4bdc6959fafa47bcece2"
+    },
+    "tests/test_shopping.py": {
+      "platform_path": "tests/test_shopping.py",
+      "baseline_sha256": "eaa2f4a78b675e792de69de0fc50f1ffcd1ebca51f65343af357fe801321e8d9"
+    },
+    "tools/package_project_worker.py": {
+      "platform_path": "tools/package_project_worker.py",
+      "baseline_sha256": "420a0c7f9afa330c88dc570fef0f72b39548f59e6398da8447ab2fe9a8327922"
+    },
+    "tools/preview_projects.py": {
+      "platform_path": "tools/preview_projects.py",
+      "baseline_sha256": "d500f0cc72d8bb5f425e84743d15ce5b59ac7815a4df28a00a98ebaf7cbe34c2"
+    },
+    "web/package-lock.json": {
+      "platform_path": "web/package-lock.json",
+      "baseline_sha256": "e6423c1d9a3c8360c78d002fb174cc6778d2811318329a66855baa11c6285891"
+    },
+    "web/package.json": {
+      "platform_path": "web/package.json",
+      "baseline_sha256": "5ac7ce0c4e0b185abb9544c843fa7ee80445c02259ed787132e5cf7b0e9612d1"
+    },
+    "web/src/account.tsx": {
+      "platform_path": "web/src/account.tsx",
+      "baseline_sha256": "6efda32309669afc34e7731042e19ded4431c2f31e4fe9036fbf92ed152030c9"
+    },
+    "web/src/api.ts": {
+      "platform_path": "web/src/api.ts",
+      "baseline_sha256": "81372083a634643322caaeee5efe3b7e9b7732308b1a20dad473828f5ec51829"
+    },
+    "web/src/home-link.css": {
+      "platform_path": "web/src/home-link.css",
+      "baseline_sha256": "2bb63925fd2754553a0e9431a8216052d59025b5418c48d7e63b1d4df8843427"
+    },
+    "web/src/home-link.tsx": {
+      "platform_path": "web/src/home-link.tsx",
+      "baseline_sha256": "b0adcef7ceed20c2b12dd701a65242c3f7cfb9510a5359d0d1b3077202c82fa5"
+    },
+    "web/src/project-computers.tsx": {
+      "platform_path": "web/src/project-computers.tsx",
+      "baseline_sha256": "61b7efeef0aebdfa50c3a8a75d6e6f2f38843d740132f451a8a96ba577772fbe"
+    },
+    "web/src/projects.css": {
+      "platform_path": "web/src/projects.css",
+      "baseline_sha256": "a2b55a70a8f24f9fc14b29049af239a238e171a74ec2b5752b5b85e17e723ae7"
+    },
+    "web/src/projects.tsx": {
+      "platform_path": "web/src/projects.tsx",
+      "baseline_sha256": "3b61e4fa944b6137ff2dcefe947a7f5c985f526d9647185ffec9be8dd4679d01"
+    },
+    "web/src/site-routing.ts": {
+      "platform_path": "web/src/site-routing.ts",
+      "baseline_sha256": "9fc6a479c426b027b84cf6428896bf84c304c7d5dd12d033a6eb50aa16704271"
+    },
+    "web/src/types.ts": {
+      "platform_path": "web/src/types.ts",
+      "baseline_sha256": "2e032e53c42171e187de500d21369d88a184490c74003aa05b3c2d898a3f3350"
+    },
+    "web/src/vite-env.d.ts": {
+      "platform_path": "web/src/vite-env.d.ts",
+      "baseline_sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5"
+    },
+    "web/tsconfig.json": {
+      "platform_path": "web/tsconfig.json",
+      "baseline_sha256": "17addfc125a54deed18442e96fc6744577868bd912f0f62cc6829168a795e602"
+    },
+    "web/vite.config.ts": {
+      "platform_path": "web/vite.config.ts",
+      "baseline_sha256": "a89496b294e5d85c76db19afbde68d8d138be34d50be47b69976dc8598abbeb2"
+    },
+    "workflows/editor/H3-多图参考-4090.json": {
+      "platform_path": "workflows/editor/H3-多图参考-4090.json",
+      "baseline_sha256": "762407bc0bb3626b8b1c647060a8d712def04dd12f9994e675fd32dcac9d46e1"
+    },
+    "workflows/h3-i2v.json": {
+      "platform_path": "workflows/h3-i2v.json",
+      "baseline_sha256": "4b0f9cea2b876679989f8608a4bc568c130de48f7f8bb0a9fd322db8013a4a3a"
+    },
+    "workflows/h3-r2v.json": {
+      "platform_path": "workflows/h3-r2v.json",
+      "baseline_sha256": "ef20797191c39bde855364273df9575689a16097a49f36aa3378f1ba553b8e54"
+    },
+    "workflows/h3-t2v.json": {
+      "platform_path": "workflows/h3-t2v.json",
+      "baseline_sha256": "678b729fbad71db2dba566a5a41b870dc4fb08a91ad2bfacfa635c6725c583ec"
+    },
+    "workflows/vosr2-image.json": {
+      "platform_path": "workflows/vosr2-image.json",
+      "baseline_sha256": "689fdaabe3e4a7deb80c30dcd8a82d31d8cde4cac51713eb367b795b1414ea85"
+    },
+    "workflows/vosr2-video.json": {
+      "platform_path": "workflows/vosr2-video.json",
+      "baseline_sha256": "82f15185c548e034e1c4a13610a8abd6a8602319f7e4ff8b5968a34a823beab8"
+    },
+    "tests/test_platform.py": {
+      "platform_path": "tests/test_platform.py",
+      "baseline_sha256": "331963f673210e6d9e0a44fb4d1708aba2235fb04c1a47b9c24efa729feb2c8d"
+    },
+    "tools/reset_project_collaboration.py": {
+      "platform_path": "tools/reset_project_collaboration.py",
+      "baseline_sha256": "56a4bf706a32579044340c37e54a2d8a5263e4a5fed412e36584487f0794c5fe"
+    }
+  }
+}
