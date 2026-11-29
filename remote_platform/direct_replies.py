@@ -72,6 +72,8 @@ class DirectReplies:
             files = s.scalars(select(ProjectFile).where(ProjectFile.project_id == project_id,
                               ProjectFile.kind == 'input').order_by(ProjectFile.created_at, ProjectFile.id)).all()
             project = s.get(Project, project_id)
+            if project is None:
+                raise sub2api_chat.Sub2APIError('项目已删除。')
             title = project.title
         by_message = {}
         for f in files:

@@ -24,6 +24,7 @@ from .sub2api_chat import Sub2APIError
 FILE_LIMIT = 10 * 1024 * 1024
 PROJECT_BUDGET = 200 * 1024 * 1024
 GLOBAL_BUDGET = 1024 * 1024 * 1024
+CLOSED_CLAIM = 'projects.closed-claim:'
 STATES = Literal['draft', 'queued', 'running', 'waiting_input', 'review', 'completed', 'cancelled', 'failed']
 
 
@@ -458,6 +459,31 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
                              for m in msgs],
                 'files': displayed_files(visible) if expand_bundles else [as_file(f) for f in visible]}
 
+    def remember_closed_claim(s, p):
+        # The worker can still be confirming a finish after a delete, reassignment, or new round.
+        if p.claim_hash and not p.claim_active:
+            key = CLOSED_CLAIM + p.claim_hash
+            if s.get(Setting, key) is None:
+                s.add(Setting(key=key, value=p.executor_id or ''))
+
+    @router.delete('/{project_id}')
+    def delete_project(project_id: str, actor=Depends(member)):
+        with db.write() as s:
+            p = owned(s, project_id, actor)
+            if p.execution_mode == 'computer':
+                if p.claim_active or p.status == 'running' or p.cancel_requested:
+                    raise Problem('PROJECT_RUNNING', '请先停止制作并等待执行端确认，再删除项目。', 409)
+                remember_closed_claim(s, p)
+            file_ids = s.scalars(select(ProjectFile.id).where(ProjectFile.project_id == p.id)).all()
+            if file_ids:
+                s.add(Setting(key=project_files.DELETED_FILES + p.id, value=json.dumps(file_ids)))
+            s.execute(delete(ProjectFile).where(ProjectFile.project_id == p.id))
+            s.execute(delete(ProjectMessage).where(ProjectMessage.project_id == p.id))
+            s.delete(p)
+        if file_ids:
+            project_files.cleanup_deleted(db, files_dir, project_id)
+        return {'ok': True}
+
     @router.get('/{project_id}')
     def get_project(project_id: str, actor=Depends(member)):
         with db.read() as s:
@@ -478,6 +504,7 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
                 raise Problem('STATE_CONFLICT', '只能为尚未制作的项目选择电脑', 409)
             hosts.choose(s, data.executor_id, actor)
             if p.executor_id != data.executor_id:
+                remember_closed_claim(s, p)
                 p.executor_id = data.executor_id
                 p.selected_model = None
                 p.reasoning_effort = None
@@ -685,6 +712,11 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
         with db.write() as s:
             executor_id = check_executor(s, request)
             seen(s, executor_id)
+            closed = s.get(Setting, CLOSED_CLAIM + hashed)
+            if closed is not None:
+                if closed.value != (executor_id or ''):
+                    raise Problem('CLAIM_INVALID', '任务领取凭据无效', 409)
+                return {'project': None, 'already_finished': True}
             previous = s.scalar(select(Project).where(Project.claim_hash == hashed))
             if previous:
                 if previous.execution_mode != 'computer' or previous.executor_id != executor_id:
@@ -709,6 +741,7 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
             if not p:
                 return {'project': None}
             hosts.count_claim(s, executor_id, p.user_id)
+            remember_closed_claim(s, p)
             p.claim_hash, p.claim_active, p.status = hashed, True, 'running'
             p.lease_until, p.finish_hash, p.cancel_requested = now() + 180, None, False
             p.input_seq = s.scalar(select(func.max(ProjectMessage.seq)).where(ProjectMessage.project_id == p.id)) or 0

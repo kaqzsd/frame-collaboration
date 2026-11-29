@@ -1,13 +1,47 @@
-"""Private individual downloads for legacy worker delivery bundles."""
+"""Private project file downloads and deletion cleanup."""
 import io
+import json
+import logging
 import re
 import stat
 import zipfile
 from pathlib import PurePosixPath
+from uuid import UUID
 from PIL import Image
+from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
+
+from .models import Setting
+from .project_models import ProjectFile
 
 LIMIT = 10 * 1024 * 1024
+DELETED_FILES = 'projects.deleted-files:'
 BUNDLE = re.compile(r'项目成果-v\d+\.zip\Z')
+
+
+def cleanup_deleted(db, directory, project_id=None):
+    """A committed marker survives process exits or a temporarily locked file."""
+    if project_id is None:
+        with db.read() as s:
+            keys = s.scalars(select(Setting.key).where(Setting.key.startswith(DELETED_FILES))).all()
+    else:
+        keys = [DELETED_FILES + project_id]
+    for key in keys:
+        try:
+            with db.write() as s:
+                marker = s.get(Setting, key)
+                if marker is None:
+                    continue
+                ids = json.loads(marker.value)
+                if not isinstance(ids, list) or not all(isinstance(i, str) and str(UUID(i)) == i for i in ids):
+                    raise ValueError('Invalid file deletion record')
+                live = set(s.scalars(select(ProjectFile.id).where(ProjectFile.id.in_(ids))))
+                for file_id in ids:
+                    if file_id not in live:
+                        (directory / file_id).unlink(missing_ok=True)
+                s.delete(marker)
+        except (OSError, ValueError, OperationalError) as exc:
+            logging.getLogger(__name__).warning('Project file deletion pending (%s)', type(exc).__name__)
 
 
 def entries(path):
