@@ -192,7 +192,7 @@
     },
     "remote_platform/direct_replies.py": {
       "platform_path": "remote_platform/direct_replies.py",
-      "baseline_sha256": "0c1d92ccd7df6024eb57a6aab555814819c10ee4adb18a6117812bc93d7c794c"
+      "baseline_sha256": "1e91e8c258657d30f6554e0101cf222f8355af4d63dcbfc8248c25d982c8169e"
     },
     "remote_platform/models.py": {
       "platform_path": "remote_platform/models.py",
@@ -216,7 +216,7 @@
     },
     "remote_platform/projects.py": {
       "platform_path": "remote_platform/projects.py",
-      "baseline_sha256": "abd9bf108a36427c657aa5918e052de6ba68cfb99016648c346c63f4b97fcf5a"
+      "baseline_sha256": "99ca8a9731be5a88bb2f0878fb045b47002d05fe829e64beba114d12e8606cab"
     },
     "remote_platform/schema_v1.py": {
       "platform_path": "remote_platform/schema_v1.py",
