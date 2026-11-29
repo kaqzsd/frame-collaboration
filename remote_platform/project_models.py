@@ -79,6 +79,7 @@ class Project(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True, default=uid)
     user_id: Mapped[str] = mapped_column(ForeignKey('users.id'), index=True)
     executor_id: Mapped[str | None] = mapped_column(ForeignKey('project_executors.id'), index=True)
+    execution_mode: Mapped[str] = mapped_column(String, server_default='computer', default='computer')
     title: Mapped[str] = mapped_column(String)
     kind: Mapped[str] = mapped_column(String)
     brief: Mapped[str] = mapped_column(Text)

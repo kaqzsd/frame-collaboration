@@ -171,11 +171,14 @@ def create_app(settings=None):
     @asynccontextmanager
     async def lifespan(app):
         task = asyncio.create_task(maintenance())
-        yield
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
-        db.engine.dispose()
+        recovery = asyncio.create_task(app.state.direct_replies.maintain())
+        try:
+            yield
+        finally:
+            for job in (task, recovery):
+                job.cancel()
+            await asyncio.gather(task, recovery, return_exceptions=True)
+            db.engine.dispose()
 
     app = FastAPI(title="Remote Comfy Platform", version="0.1.0", lifespan=lifespan)
     app.state.db, app.state.service, app.state.hub = db, service, hub

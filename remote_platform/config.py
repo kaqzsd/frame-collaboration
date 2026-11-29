@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,11 @@ class Settings(BaseSettings):
     admin_password_hash: str = ""
     worker_token: str = ""
     project_worker_token: str = ""
+    sub2api_api_key: SecretStr = SecretStr("")
+    sub2api_base_url: str = "https://sub2api.zuichenji.cn/v1"
+    sub2api_model: str = ""
+    sub2api_allow_members: bool = False
+
     worker_id: str = "ai-server"
     retention_days: int = 15
     stun_url: str = "stun:stun.l.google.com:19302"
@@ -26,6 +32,10 @@ class Settings(BaseSettings):
     upload_user_budget: int = 100 * 1024 * 1024
     upload_min_free: int = 2 * 1024 * 1024 * 1024
     web_dist: Path = ROOT / "web/dist"
+
+    def sub2api_available(self, actor):
+        return bool(self.sub2api_api_key.get_secret_value() and self.sub2api_model
+                    and (actor.role == "admin" or actor.role == "member" and self.sub2api_allow_members))
 
     @property
     def origins(self) -> set[str]:

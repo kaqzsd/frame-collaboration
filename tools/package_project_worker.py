@@ -7,7 +7,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ('__init__.py', '__main__.py', 'isolation.py', 'failures.py', 'image_delivery.py', 'executor.py', 'transport.py', 'worker.py',
-           'native.py', 'native_files.py', 'processes.py', 'desktop.py', 'install_cli.py', 'selftest.py', 'local_demo.py', 'model_catalog.py', 'gui_bridge.py')
+           'native.py', 'native_files.py', 'processes.py', 'desktop.py', 'install_cli.py', 'selftest.py', 'local_demo.py', 'model_catalog.py', 'gui_bridge.py', 'session.py', 'sub2api.py')
 
 
 def build(output, gui_exe=None):
@@ -19,12 +19,14 @@ def build(output, gui_exe=None):
         files[name] = files[name].decode('utf-8-sig').encode('utf-8-sig')
     # The optional demo imports this exact local website code; never include runtime databases or configs.
     server_modules = ('__init__.py', 'app.py', 'config.py', 'database.py', 'models.py', 'schema_v1.py', 'service.py',
-                      'workflows.py', 'shopping.py', 'pangdonglai_catalog.py', 'projects.py', 'project_models.py', 'project_hosts.py', 'project_files.py', 'accounts.py')
+                      'workflows.py', 'shopping.py', 'pangdonglai_catalog.py', 'projects.py', 'project_models.py', 'project_hosts.py', 'project_files.py', 'accounts.py',
+                      'direct_replies.py', 'sub2api_chat.py')
     for name in server_modules:
         files['remote_platform/' + name] = (ROOT / 'remote_platform' / name).read_bytes()
     migrations = ('0001_initial.py', '0002_generation_parameters.py', '0003_invited_accounts.py',
                   '0004_upscale_media.py', '0005_reference_images.py', '0006_shopping_requests.py',
-                  '0007_projects.py', '0008_project_executors.py', '0009_project_hosts.py', '0010_private_models.py', '0011_reasoning_effort.py')
+                  '0007_projects.py', '0008_project_executors.py', '0009_project_hosts.py', '0010_private_models.py', '0011_reasoning_effort.py',
+                  '0012_project_execution_mode.py')
     files['migrations/env.py'] = (ROOT / 'migrations/env.py').read_bytes()
     for name in migrations:
         files['migrations/versions/' + name] = (ROOT / 'migrations/versions' / name).read_bytes()

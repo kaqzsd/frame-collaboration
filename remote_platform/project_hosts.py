@@ -173,7 +173,9 @@ class Hosts:
                     items.append(legacy)
                 pending = s.scalar(select(func.count()).select_from(ProjectGrant).where(
                     ProjectGrant.user_id == actor.id, ProjectGrant.active.is_(False))) or 0
-                return {'items': items, 'default_executor_id': m.executor_id if m else None, 'pending_approvals': pending}
+                available = self.settings.sub2api_available(actor)
+                return {'items': items, 'default_executor_id': m.executor_id if m else None, 'pending_approvals': pending,
+                        'sub2api': {'available': available, 'model': self.settings.sub2api_model if available else None}}
 
         @router.post('/members/{user_id}/hosting')
         def permission(user_id: str, data: HostPermission, actor=Depends(admin)):
