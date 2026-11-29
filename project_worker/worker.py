@@ -14,7 +14,7 @@ import zipfile
 
 import httpx
 
-from .executor import Cancelled
+from .executor import Cancelled, CodexExecutor
 from .failures import describe_failure
 from .isolation import ID, IsolationError, Workspace, atomic_json, open_directory, read_regular, safe_directory
 
@@ -273,7 +273,10 @@ class Worker:
                 def started(pid):
                     self.save(phase='running', pid=pid)
                 stage = 'execution'
-                result = await self.executor.run(w, snapshot, self.heartbeat, started)
+                options = {}
+                if isinstance(self.executor, CodexExecutor) and self.executor.gateway:
+                    options['on_gateway_model'] = lambda model: self.save(confirmed_model=model)
+                result = await self.executor.run(w, snapshot, self.heartbeat, started, **options)
                 actual_model = result.get('model')
                 requested_effort = result.get('reasoning_effort')
                 body = result['summary']
@@ -308,13 +311,14 @@ class Worker:
                 outcome, body = 'failed', failure['message'] + '\n错误编号：' + failure['code']
             # Network or unexpected failures deliberately keep an unresolved journal; do not guess success.
             self.save(phase='finishing', result={'outcome': outcome, 'body': body[:8000],
-                                               'version': snapshot['version'], 'model': actual_model,
+                                               'version': snapshot['version'],
+                                               'model': actual_model or self.journal.get('confirmed_model'),
                                                **({'reasoning_effort': requested_effort} if requested_effort else {})})
         result = self.journal['result']
         try:
             await self.heartbeat()
         except Cancelled:
-            result = {'outcome': 'cancelled', 'body': '已停止本轮制作，保留当前项目文件。', 'version': snapshot['version']}
+            result = {**result, 'outcome': 'cancelled', 'body': '已停止本轮制作，保留当前项目文件。'}
             self.save(result=result)
         if result['outcome'] == 'review':
             payload = read_regular(Path(self.journal['artifact']), FILE_LIMIT)

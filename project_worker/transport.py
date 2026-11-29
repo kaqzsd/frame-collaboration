@@ -21,6 +21,8 @@ def system_proxy():
 
 class Transport:
     def __init__(self, upstream=None):
+        self.allowed_hosts = ALLOWED_HOSTS
+        self.tunnel_counts = {}
         self.upstream = upstream
         self.connections = set()
         self.tasks = set()
@@ -51,7 +53,7 @@ class Transport:
             if len(first) != 3 or first[0] != 'CONNECT' or first[2] not in {'HTTP/1.1', 'HTTP/1.0'}:
                 raise ValueError()
             host, sep, port = first[1].rpartition(':')
-            if not sep or port != '443' or host not in ALLOWED_HOSTS:
+            if not sep or port != '443' or host not in self.allowed_hosts:
                 self.denied_hosts.add(host[:80])
                 raise ValueError()
             target = self.upstream or (host, 443)
@@ -63,6 +65,7 @@ class Transport:
                 reply = await asyncio.wait_for(rr.readuntil(b'\r\n\r\n'), 15)
                 if b' 200 ' not in reply.split(b'\r\n', 1)[0]:
                     raise ValueError()
+            self.tunnel_counts[host] = self.tunnel_counts.get(host, 0) + 1
             writer.write(b'HTTP/1.1 200 Connection Established\r\n\r\n')
             await writer.drain()
 

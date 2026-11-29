@@ -42,6 +42,32 @@ Windows 可用 `py -3.12 -m venv .venv` 替代创建环境命令。打开 <http:
 
 如只想看演示界面，在完成前端构建后运行 `python -m tools.preview_projects`，打开 <http://127.0.0.1:8780/__preview__>。演示使用临时数据和本机登录入口，**只能监听本机，不能发布到公网**。
 
+## 在 macOS 上用 Sub2API 领取一个网站任务
+
+先在协作网站把测试项目授权给这台制作电脑，并将任务加入队列。在已激活的 Python 环境中，从仓库根目录运行下例，把凭据文件路径和项目 ID 换成实际值。`--token-file` 指向网站签发给这台电脑的执行凭据。工作器还会检查本机 Codex 已有的 ChatGPT 登录状态和有效期。
+
+网关密钥由工作器进程的 `SUB2API_API_KEY` 环境变量提供。若启动环境尚未注入密钥，以下 macOS 默认 zsh 命令会提示隐藏输入。子 shell 退出后，此次输入的密钥随之释放。
+
+```zsh
+(
+  if [[ -z "${SUB2API_API_KEY:-}" ]]; then
+    read -rs 'SUB2API_API_KEY?Sub2API 密钥（隐藏输入）: '
+    print
+  fi
+  export SUB2API_API_KEY
+  python -m project_worker \
+    --site https://projects.zuichenji.cn \
+    --token-file '/实际路径/制作电脑凭据文件' \
+    --root "$HOME/Library/Application Support/frame-collaboration/worker" \
+    --project-id '实际测试项目ID' \
+    --sub2api-model gpt-6.1-sol
+)
+```
+
+默认轮询一次，最多执行一项任务。`--sub2api-model` 指定网站未选模型时的默认值。若网站已选模型，工作器使用网站选择，并用当前密钥的在线模型清单核对。此部署的 API 根地址为 `https://sub2api.zuichenji.cn/v1`，可用模型取自该地址下的 `/models`。模型清单随密钥分组和网关配置变化。
+
+工作器为每项任务通过本地 Codex app-server 指定 Sub2API 提供方，按原协议领取任务、上报状态并回传成果。继续同一项目时，使用同一制作电脑和 `--root`，工作器会用该项目保存的明确会话 ID 续跑。默认隔离模式给任务分配独立工作目录与 Codex 配置，个人登录、skills 和 MCP 保持各自在原有环境中的使用范围。
+
 ## 朋友如何修改
 
 1. Fork 本公开仓库，在自己的仓库创建分支。

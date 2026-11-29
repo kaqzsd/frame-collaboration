@@ -407,6 +407,125 @@ async def test_proxy_blocks_arbitrary_domains_ip_and_http():
             await writer.wait_closed()
 
 
+@pytest.mark.parametrize(('mode', 'error'), [
+    ('wrong_login', 'ChatGPT'),
+    ('wrong_provider', '提供方或模型'),
+    ('wrong_model', '提供方或模型'),
+    ('missing_model', '网关清单'),
+    ('lost_thread', '会话 ID'),
+    ('turn_failed', '模型服务未完成'),
+])
+async def test_gateway_checks_identity_and_confirmed_model_before_turn(tmp_path, monkeypatch, mode, error):
+    from unittest.mock import AsyncMock
+
+    from project_worker.native import NativeWorkspace
+    from project_worker.sub2api import KEY_ENV, Sub2API
+
+    monkeypatch.setenv(KEY_ENV, 'synthetic-worker-key')
+    monkeypatch.delenv('SUB2API_BASE_URL', raising=False)
+    gateway = Sub2API.from_env()
+    catalog = AsyncMock(return_value={'site-model', 'default-model'})
+    monkeypatch.setattr(Sub2API, 'models', catalog)
+    workspace = NativeWorkspace(tmp_path / 'worker', uuid4().hex, uuid4().hex, uuid4().hex)
+    auth_file = workspace.codex / 'auth.json'
+    monkeypatch.setattr(workspace, 'stage_auth', lambda source: auth_file.write_text('synthetic-login'))
+    binary = tmp_path / 'fake-app-server'
+    binary.write_text('''#!/usr/bin/python3
+import json
+import os
+import sys
+from pathlib import Path
+
+mode = MODE
+auth_file = Path(os.environ['CODEX_HOME']) / 'auth.json'
+assert 'synthetic-worker-key' not in ' '.join(sys.argv)
+assert os.environ['SUB2API_API_KEY'] == 'synthetic-worker-key'
+overrides = dict(option.split('=', 1) for flag, option in zip(sys.argv, sys.argv[1:]) if flag == '-c')
+assert json.loads(overrides.get('model_provider', '"openai"')) == 'openai'
+for line in sys.stdin:
+    message = json.loads(line)
+    if 'id' not in message:
+        continue
+    method = message['method']
+    with open('requests.txt', 'a') as trace:
+        print(method, file=trace)
+    result = {}
+    if method == 'account/read':
+        assert auth_file.is_file() and message['params']['refreshToken'] is False
+        result = {'account': {'type': 'apiKey' if mode == 'wrong_login' else 'chatgpt'}}
+    if method == 'thread/start':
+        params = message['params']
+        assert not auth_file.exists()
+        assert params['model'] == 'site-model' and params['modelProvider'] == 'sub2api'
+        result = {'thread': {'id': 'a56f104a-e981-4ad1-8b76-4e97f8e25191'},
+                  'model': 'other-model' if mode == 'wrong_model' else params['model'],
+                  'modelProvider': 'other-provider' if mode == 'wrong_provider' else params['modelProvider']}
+    if method == 'turn/start':
+        result = {'turn': {'id': 'turn'}}
+    print(json.dumps({'id': message['id'], 'result': result}), flush=True)
+    if method == 'turn/start':
+        print(json.dumps({'method': 'turn/completed', 'params': {'turn': {'id': 'turn', 'status': 'failed'}}}), flush=True)
+'''.replace('MODE', repr(mode)))
+    binary.chmod(0o700)
+    executor = CodexExecutor(tmp_path / 'unused', binary=binary, gateway=gateway, gateway_model='default-model')
+    selected = 'unlisted-model' if mode == 'missing_model' else 'site-model'
+    pids = []
+    confirmed = []
+    snapshot = {'selected_model': selected, 'version': int(mode == 'lost_thread'), 'title': 'test',
+                'kind': 'test', 'brief': 'test', 'messages': [], 'input_seq': 0}
+    with pytest.raises(IsolationError, match=error):
+        await executor.run(workspace, snapshot, AsyncMock(), pids.append, on_gateway_model=confirmed.append)
+    assert confirmed == (['site-model'] if mode == 'turn_failed' else [])
+    if mode == 'lost_thread':
+        catalog.assert_not_awaited()
+    else:
+        catalog.assert_awaited_once()
+    assert not auth_file.exists()
+    trace = workspace.work / 'requests.txt'
+    if mode in {'missing_model', 'lost_thread'}:
+        assert not pids and not trace.exists()
+    else:
+        assert len(pids) == 1
+        expected = ['initialize', 'account/read']
+        if mode != 'wrong_login':
+            expected.append('thread/start')
+        if mode == 'turn_failed':
+            expected.append('turn/start')
+        assert trace.read_text().splitlines() == expected
+
+
+@pytest.mark.parametrize('failure', ['turn', 'timeout', 'cancel', 'preflight'])
+async def test_gateway_failure_finish_reports_only_confirmed_model(app, client, tmp_path, monkeypatch, failure):
+    admin(client)
+    project = create(client)
+    action(client, project, 'submit')
+    executor = CodexExecutor(tmp_path / 'unused', gateway=object())
+
+    async def run(workspace, snapshot, heartbeat, on_start, *, on_gateway_model):
+        if failure == 'preflight':
+            raise IsolationError('synthetic detail')
+        on_start(0)
+        on_gateway_model('verified-test-model')
+        if failure == 'timeout':
+            raise TimeoutError()
+        if failure == 'cancel':
+            action(client, project, 'cancel')
+            await heartbeat()
+        raise IsolationError('synthetic detail')
+
+    monkeypatch.setattr(executor, 'run', run)
+    worker, _ = setup_worker(app, tmp_path, executor=executor)
+    try:
+        assert await worker.once()
+        detail = client.get(BASE + '/' + project['id']).json()
+        assert detail['status'] == ('cancelled' if failure == 'cancel' else 'failed')
+        result = detail['messages'][-1]
+        assert result['model'] == (None if failure == 'preflight' else 'verified-test-model')
+        assert 'synthetic detail' not in result['body']
+    finally:
+        await worker.api.close()
+
+
 @pytest.mark.skipif(os.getenv('PROJECT_WORKER_OS_TEST') != '1', reason='explicit macOS OS sandbox check')
 def test_real_os_blocks_owner_sibling_alias_and_environment(tmp_path):
     root = tmp_path.resolve() / 'worker'

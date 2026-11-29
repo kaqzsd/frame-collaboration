@@ -146,6 +146,14 @@
       "platform_path": "project_worker/selftest.py",
       "baseline_sha256": "5a2a91de3f376f1e5f81fea10661be32953128fb9d2bf929198f4fcf647a9d6a"
     },
+    "project_worker/session.py": {
+      "platform_path": "project_worker/session.py",
+      "baseline_sha256": null
+    },
+    "project_worker/sub2api.py": {
+      "platform_path": "project_worker/sub2api.py",
+      "baseline_sha256": null
+    },
     "project_worker/transport.py": {
       "platform_path": "project_worker/transport.py",
       "baseline_sha256": "4ea7edd1f7978266e90202b96e6890a5266148a4b8034fd5d8061b061f301e17"
@@ -285,6 +293,14 @@
     "tests/test_shopping.py": {
       "platform_path": "tests/test_shopping.py",
       "baseline_sha256": "eaa2f4a78b675e792de69de0fc50f1ffcd1ebca51f65343af357fe801321e8d9"
+    },
+    "tests/test_sub2api_provider.py": {
+      "platform_path": "tests/test_sub2api_provider.py",
+      "baseline_sha256": null
+    },
+    "tests/test_sub2api_session.py": {
+      "platform_path": "tests/test_sub2api_session.py",
+      "baseline_sha256": null
     },
     "tools/package_project_worker.py": {
       "platform_path": "tools/package_project_worker.py",

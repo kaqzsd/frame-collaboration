@@ -40,6 +40,13 @@ async def run(args):
         from .native import NativeWorkspace, find_codex, validate_binary
         factory = NativeWorkspace
         binary = find_codex(getattr(args, 'codex_path', None))
+    gateway = None
+    gateway_model = getattr(args, 'sub2api_model', None)
+    if gateway_model is not None:
+        from .sub2api import Sub2API
+        gateway = Sub2API.from_env()
+        if gateway_model not in await gateway.models():
+            raise IsolationError('指定的模型不在当前 Sub2API 密钥的模型清单中，未领取任务。')
     with worker_lock(root):
         from uuid import uuid4
         check = factory(root, uuid4().hex, uuid4().hex, uuid4().hex)
@@ -70,6 +77,7 @@ async def run(args):
             else:
                 atomic_json(binding, assignment)
             worker = Worker(root, api, CodexExecutor(args.auth_source, args.timeout, binary=binary,
+                            gateway=gateway, gateway_model=gateway_model,
                             cancel_requested=getattr(args, 'cancel_requested', lambda: False)),
                             None if args.all_projects else args.project_id, workspace_factory=factory)
             if announce:
@@ -128,6 +136,8 @@ def main():
     p.add_argument('--execution-mode', choices=['isolated', 'native'], default='isolated',
                    help='native 明确选择直接执行，不限制本机文件或网络访问')
     p.add_argument('--codex-path', type=Path)
+    p.add_argument('--sub2api-model', metavar='MODEL_ID',
+                   help='使用 Sub2API 推理，填写网关实际列出的模型；网站指定模型时沿用网站选择')
     p.add_argument('--executor-id', help='要求网站连接凭据匹配此制作电脑')
     p.add_argument('--site', required=True)
     p.add_argument('--token-file', type=Path, required=True)

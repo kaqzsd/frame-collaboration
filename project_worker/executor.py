@@ -1,13 +1,14 @@
-"""One fresh Codex session per project round, using the selected workspace policy."""
+"""Run a project round through the local Codex app-server."""
 import asyncio
 from collections import deque
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 import json
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 from .isolation import CODEX, IsolationError
 from .transport import Transport, system_proxy
+from .session import ProjectSession
 from .processes import ProcessTree, launch_command, release_process
 from .failures import ExecutionFailure, turn_failure
 
@@ -63,16 +64,29 @@ class Cancelled(RuntimeError):
 
 
 class CodexExecutor:
-    def __init__(self, auth_source, timeout=1200, *, binary=None, cancel_requested=lambda: False):
+    def __init__(self, auth_source, timeout=1200, *, binary=None, gateway=None, gateway_model=None, cancel_requested=lambda: False):
+        self.gateway = gateway
+        self.gateway_model = gateway_model
         self.auth_source = Path(auth_source)
         self.timeout = timeout
         self.binary = binary
         self.cancel_requested = cancel_requested
 
-    async def run(self, workspace, snapshot, heartbeat, on_start):
+    async def run(self, workspace, snapshot, heartbeat, on_start, *, on_gateway_model=None):
         if self.cancel_requested():
             raise Cancelled()
         workspace.preflight()
+        gateway = self.gateway
+        session = ProjectSession(workspace) if gateway else None
+        resume = session.restore() if session else None
+        if session and not resume and (snapshot.get('version', 0) > 0 or
+                any(m.get('model') for m in snapshot.get('messages', []))):
+            raise IsolationError('网站已有执行记录，但本机缺少此项目的会话 ID。请使用原执行目录续跑。')
+        selected = snapshot.get('selected_model') or self.gateway_model
+        if gateway and selected not in await gateway.models():
+            raise IsolationError('任务指定的模型不在当前网关清单中。')
+        config_args = workspace.config_args()
+
         @asynccontextmanager
         async def connection():
             if workspace.native:
@@ -81,15 +95,22 @@ class CodexExecutor:
                 async with Transport(system_proxy()) as proxy:
                     workspace.proxy_port = proxy.port
                     yield proxy
-        async with connection():
+        async with connection() as proxy:
+            env = workspace.environment()
+            if gateway:
+                # Identity still uses the site's existing ChatGPT login. Select the gateway
+                # explicitly for the inference thread, after removing the staged login file.
+                config_args += gateway.config_args()
+                env.update(gateway.environment())
+                env['RUST_LOG'] = 'off'
             workspace.stage_auth(self.auth_source)
             auth_file = workspace.codex / 'auth.json'
             stderr_path = workspace.control / 'codex-stderr.log'
-            with stderr_path.open('w') as stderr:
+            with (nullcontext(asyncio.subprocess.DEVNULL) if gateway else stderr_path.open('w')) as stderr:
                 try:
                     process = await asyncio.create_subprocess_exec(
-                        *launch_command(workspace.command([self.binary or CODEX, 'app-server', '--strict-config', *workspace.config_args()])),
-                        env=workspace.environment(), cwd=workspace.work, start_new_session=True,
+                        *launch_command(workspace.command([self.binary or CODEX, 'app-server', '--strict-config', *config_args])),
+                        env=env, cwd=workspace.work, start_new_session=True,
                         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=stderr,
                         limit=RPC_LINE_LIMIT,
                     )
@@ -115,6 +136,8 @@ class CodexExecutor:
                 last_final = None
                 web_search_count = 0
                 actual_model = None
+                thread_id = None
+                command_exit_codes = []
                 requested_effort = snapshot.get('reasoning_effort')
                 images = []
                 image_failed = False
@@ -167,7 +190,7 @@ class CodexExecutor:
                             await asyncio.sleep(2)
 
                 async def execute():
-                    nonlocal last_final, web_search_count, actual_model, image_failed
+                    nonlocal last_final, web_search_count, actual_model, image_failed, thread_id
                     await request('initialize', {
                         'clientInfo': {'name': 'isolated_project_worker', 'title': '隔离项目制作端', 'version': '0.1.0'},
                         'capabilities': {'experimentalApi': True},
@@ -177,22 +200,38 @@ class CodexExecutor:
                     if (account.get('account') or {}).get('type') != 'chatgpt':
                         raise IsolationError('Codex 未确认 ChatGPT 订阅登录，任务未启动')
                     from .model_catalog import discover_models
-                    choices = await discover_models(request)
-                    selected = snapshot.get('selected_model')
-                    if selected and selected not in {c['id'] for c in choices}:
+                    choices = [] if gateway else await discover_models(request)
+                    if not gateway and selected and selected not in {c['id'] for c in choices}:
                         raise IsolationError('所选模型当前不可用；没有替换成其他模型。请重新检查电脑连接并选择。')
-                    auth_file.unlink()  # Model never gets a turn while a credential file exists.
-                    thread = await request('thread/start', {
+                    auth_file.unlink()
+                    if gateway and proxy:
+                        proxy.allowed_hosts = {gateway.host}
+                    params = {
                         **({'model': selected} if selected else {}),
-                        'cwd': str(workspace.work), 'ephemeral': True, 'approvalPolicy': 'never',
-                        'selectedCapabilityRoots': [], 'developerInstructions': INSTRUCTIONS + (
+                        'cwd': str(workspace.work), 'approvalPolicy': 'never',
+                        'developerInstructions': INSTRUCTIONS + (
                             LIVE_SEARCH_INSTRUCTIONS if workspace.native else '本执行端未启用网页搜索，不得声称已查实时信息。'),
-                    })
+                    }
+                    if gateway:
+                        params['modelProvider'] = 'sub2api'
+                    if resume:
+                        thread = await request('thread/resume', {**params, **resume})
+                    else:
+                        thread = await request('thread/start', {**params, 'ephemeral': not gateway,
+                            'selectedCapabilityRoots': [], **({'allowProviderModelFallback': False} if gateway else {})})
                     actual_model = thread.get('model') or thread.get('thread', {}).get('model')
+                    if gateway:
+                        if thread.get('modelProvider') != 'sub2api' or actual_model != selected:
+                            raise IsolationError('Codex 返回的提供方或模型与选定网关不一致。')
+                        session.validate(thread['thread'], resume['threadId'] if resume else None)
+                        if on_gateway_model is not None:
+                            on_gateway_model(actual_model)
+                    thread_id = thread['thread']['id']
                     if selected and actual_model and actual_model != selected:
                         raise IsolationError('官方客户端返回了其他模型，已在任务开始前停止。')
                     actual_choice = next((c for c in choices if c['id'] == actual_model), None)
-                    if requested_effort and (not actual_choice or requested_effort not in actual_choice.get('reasoning_efforts', [])):
+                    if not gateway and requested_effort and (
+                            not actual_choice or requested_effort not in actual_choice.get('reasoning_efforts', [])):
                         raise IsolationError('所选推理强度当前不可用，已在任务开始前停止。请重新检查连接并选择。')
                     prompt = json.dumps({
                         'title': snapshot['title'], 'kind': snapshot['kind'], 'brief': snapshot['brief'],
@@ -203,7 +242,7 @@ class CodexExecutor:
                         'instructions': '完成本轮需求。附件位于 inputs/；本项目记忆如有则位于 MEMORY.md。',
                     }, ensure_ascii=False)
                     turn = await request('turn/start', {
-                        'threadId': thread['thread']['id'],
+                        'threadId': thread_id,
                         **({'effort': requested_effort} if requested_effort else {}),
                         'sandboxPolicy': workspace.turn_policy,
                         'approvalPolicy': 'never', 'input': [{'type': 'text', 'text': prompt}],
@@ -214,6 +253,8 @@ class CodexExecutor:
                         m = await receive()
                         if m.get('method') == 'item/completed':
                             item = m['params']['item']
+                            if gateway and item['type'] == 'commandExecution' and type(item.get('exitCode')) is int:
+                                command_exit_codes.append(item['exitCode'])
                             if item['type'] == 'webSearch':
                                 web_search_count += 1
                             if item['type'] == 'imageGeneration':
@@ -231,6 +272,8 @@ class CodexExecutor:
                             if m['params']['turn']['status'] != 'completed':
                                 raise turn_failure(m['params']['turn'].get('error'))
                             break
+                    if session:
+                        session.bind(thread['thread'], thread_id)
                     try:
                         result = json.loads(last_final or '')
                         if (result['outcome'] not in {'review', 'waiting_input', 'failed'}
@@ -275,6 +318,9 @@ class CodexExecutor:
                             'model': actual_model,
                             'requested_reasoning_effort': requested_effort,
                             'image_generation_completed': len(images),
+                            **({'gateway_connections': proxy.tunnel_counts.get(gateway.host, 0)} if gateway and proxy else {}),
+                            **({'provider': 'sub2api', 'thread_id': thread_id, 'resumed': bool(resume),
+                                'command_exit_codes': command_exit_codes} if gateway else {}),
                         })
                 if images and result['outcome'] != 'failed':
                     # Read generated files only after the process tree has exited.
