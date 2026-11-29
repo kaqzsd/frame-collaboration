@@ -8,7 +8,7 @@ from urllib.parse import unquote, quote
 from typing import Literal
 
 from argon2 import PasswordHasher
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, func, select, update
@@ -18,6 +18,8 @@ from .project_models import Project, ProjectExecutor, ProjectFile, ProjectInvite
 from .project_hosts import Hosts
 from .service import Problem, digest
 from . import project_files
+from .direct_replies import DirectReplies, FILE_BYTES, TEXT_EXTENSIONS, decode_attachment
+from .sub2api_chat import Sub2APIError
 
 FILE_LIMIT = 10 * 1024 * 1024
 PROJECT_BUDGET = 200 * 1024 * 1024
@@ -63,6 +65,7 @@ class RegisterInput(JoinInput):
 
 
 class ProjectInput(Input):
+    execution_mode: Literal['computer', 'sub2api'] = 'computer'
     title: str = Field(min_length=1, max_length=100)
     kind: Literal['website', 'tool', 'document', 'other']
     brief: str = Field(default='', max_length=12000)
@@ -107,7 +110,7 @@ class PauseInput(Input):
 
 def as_project(p, owner=None):
     return {**{k: getattr(p, k) for k in ['id', 'title', 'kind', 'brief', 'status', 'version',
-            'cancel_requested', 'created_at', 'updated_at', 'executor_id', 'selected_model', 'reasoning_effort']}, 'owner': owner,
+            'cancel_requested', 'created_at', 'updated_at', 'executor_id', 'execution_mode', 'selected_model', 'reasoning_effort']}, 'owner': owner,
             'connection_lost': p.claim_active and p.lease_until < now()}
 
 
@@ -122,6 +125,15 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
     files_dir.mkdir(exist_ok=True)
     upload_slot = asyncio.Semaphore(1)
     hosts = Hosts(db, settings, throttle)
+    direct = app.state.direct_replies = DirectReplies(db, settings)
+
+    def require_direct(actor):
+        if not settings.sub2api_available(actor):
+            raise Problem('SUB2API_UNAVAILABLE', '当前账号的 Sub2API 直连不可用。', 403)
+
+    def computer_project(p):
+        if p.execution_mode == 'sub2api':
+            raise Problem('DIRECT_PROJECT', '此项目由网站直接调用 Sub2API。', 409)
 
     def allowed(s, actor):
         membership = s.get(ProjectMember, actor.id)
@@ -362,9 +374,11 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
         return {'ok': True}
 
     @router.post('/scheduler')
-    def pause(data: PauseInput, actor=Depends(admin)):
+    def pause(data: PauseInput, background: BackgroundTasks, actor=Depends(admin)):
         with db.write() as s:
             set_setting(s, 'paused', int(data.paused))
+        if not data.paused:
+            background.add_task(direct.recover)
         return {'paused': data.paused}
 
     @router.get('')
@@ -381,7 +395,10 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
     @router.post('', status_code=201)
     def create(data: ProjectInput, request: Request, actor=Depends(member)):
         key = idem(request)
-        hashed = digest(data.model_dump_json(exclude={'executor_id'} if data.executor_id is None else set()))
+        excluded = {'executor_id'} if data.executor_id is None else set()
+        if data.execution_mode == 'computer':
+            excluded.add('execution_mode')  # Preserve hashes of existing idempotent creates.
+        hashed = digest(data.model_dump_json(exclude=excluded))
         with db.write() as s:
             if not allowed(s, actor):
                 raise Problem('FORBIDDEN', '访问权限已关闭', 403)
@@ -392,8 +409,16 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
                 return as_project(old, actor.name)
             m = s.get(ProjectMember, actor.id)
             executor_id = data.executor_id if 'executor_id' in data.model_fields_set else (m.executor_id if m else None)
-            hosts.choose(s, executor_id, actor)
-            p = Project(user_id=actor.id, executor_id=executor_id, title=data.title, kind=data.kind, brief=data.brief,
+            if data.execution_mode == 'sub2api':
+                require_direct(actor)
+                if data.executor_id is not None:
+                    raise Problem('INVALID_EXECUTOR', '直连项目不使用制作电脑。')
+                executor_id = None
+            else:
+                hosts.choose(s, executor_id, actor)
+            p = Project(user_id=actor.id, executor_id=executor_id, execution_mode=data.execution_mode,
+                        selected_model=settings.sub2api_model if data.execution_mode == 'sub2api' else None,
+                        title=data.title, kind=data.kind, brief=data.brief,
                         idem_key=key, request_hash=hashed)
             s.add(p)
             s.flush()
@@ -425,7 +450,7 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
         visible = [f for f in files if f.kind == 'input' and f.run_hash != 'chat-pending' or f.kind == 'output' and
                    (f.published or administrator and f.run_hash == (p.claim_hash if p.claim_active else None))]
         return {**as_project(p, s.get(Actor, p.user_id).name),
-                'executor': hosts.summary(s, computer) if computer else hosts.legacy(s),
+                'executor': None if p.execution_mode == 'sub2api' else hosts.summary(s, computer) if computer else hosts.legacy(s),
                 'paused': setting(s, 'paused') == '1',
                 'messages': [{**{k: getattr(m, k) for k in ['seq', 'author', 'kind', 'body', 'version', 'created_at', 'model', 'reasoning_effort']},
                               'files': [as_file(f) for f in visible if f.kind == 'input' and m.idem_key and
@@ -448,6 +473,7 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
     def select_project_executor(project_id: str, data: AssignmentInput, actor=Depends(member)):
         with db.write() as s:
             p = owned(s, project_id, actor)
+            computer_project(p)
             if p.claim_active or p.version or p.status not in {'draft', 'queued', 'failed'}:
                 raise Problem('STATE_CONFLICT', '只能为尚未制作的项目选择电脑', 409)
             hosts.choose(s, data.executor_id, actor)
@@ -463,6 +489,7 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
     def select_model(project_id: str, data: ModelInput, actor=Depends(member)):
         with db.write() as s:
             p = owned(s, project_id, actor)
+            computer_project(p)
             if p.claim_active:
                 raise Problem('MODEL_BUSY', '等待本轮回复结束后再切换模型', 409)
             computer = hosts.choose(s, p.executor_id, actor)
@@ -477,6 +504,7 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
     def select_reasoning(project_id: str, data: ReasoningInput, actor=Depends(member)):
         with db.write() as s:
             p = owned(s, project_id, actor)
+            computer_project(p)
             if p.claim_active:
                 raise Problem('MODEL_BUSY', '等待本轮回复结束后再调整推理强度', 409)
             computer = hosts.choose(s, p.executor_id, actor)
@@ -488,13 +516,16 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
             return as_project(p)
 
     @router.post('/{project_id}/chat')
-    def chat(project_id: str, data: ChatInput, request: Request, actor=Depends(member)):
+    def chat(project_id: str, data: ChatInput, background: BackgroundTasks, request: Request, actor=Depends(member)):
         # Attachments stay invisible to the worker until the message and queue update commit together.
         key = 'chat:' + idem(request)
         batch = 'chat-' + digest(key)
         body = data.body or '请查看本次附件，并根据项目需求处理。'
         with db.write() as s:
             p = owned(s, project_id, actor)
+            if p.execution_mode == 'sub2api':
+                require_direct(actor)
+                background.add_task(direct.respond, p.id)
             if p.executor_id and not hosts.granted(s, p.executor_id, actor):
                 raise Problem('COMPUTER_ACCESS_REVOKED', '这台电脑的使用授权已停止，请联系电脑主人或新建项目选择其他电脑', 403)
             if len(set(data.file_ids)) != len(data.file_ids) or not (data.body or data.file_ids):
@@ -527,10 +558,14 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
             return {'ok': True}
 
     @router.post('/{project_id}/messages')
-    def message(project_id: str, data: MessageInput, request: Request, actor=Depends(member)):
+    def message(project_id: str, data: MessageInput, background: BackgroundTasks, request: Request, actor=Depends(member)):
         key = idem(request)
         with db.write() as s:
             p = owned(s, project_id, actor)
+            if p.execution_mode == 'sub2api':
+                key = 'direct-user:' + digest(key)
+                require_direct(actor)
+                background.add_task(direct.respond, p.id)
             old = s.scalar(select(ProjectMessage).where(ProjectMessage.project_id == p.id, ProjectMessage.idem_key == key))
             if old:
                 if old.body != data.body or old.version != data.version:
@@ -548,9 +583,12 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
         return {'ok': True}
 
     @router.post('/{project_id}/actions')
-    def action(project_id: str, data: ActionInput, actor=Depends(member)):
+    def action(project_id: str, data: ActionInput, background: BackgroundTasks, actor=Depends(member)):
         with db.write() as s:
             p = owned(s, project_id, actor)
+            if p.execution_mode == 'sub2api' and data.action in {'submit', 'retry'}:
+                require_direct(actor)
+                background.add_task(direct.respond, p.id)
             if p.version != data.version:
                 raise Problem('VERSION_CHANGED', '项目版本已变化，请刷新后操作', 409)
             if data.action == 'accept' and p.status == 'completed':
@@ -622,7 +660,7 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
         executor_id = check_executor(s, request)
         p = s.get(Project, project_id)
         key = request.headers.get('x-project-claim', '')
-        if not p or p.executor_id != executor_id or not p.claim_hash or not secrets.compare_digest(p.claim_hash, digest(key)):
+        if not p or p.execution_mode != 'computer' or p.executor_id != executor_id or not p.claim_hash or not secrets.compare_digest(p.claim_hash, digest(key)):
             raise Problem('CLAIM_INVALID', '任务领取凭据无效', 409)
         if active and not p.claim_active:
             raise Problem('CLAIM_CLOSED', '本次执行已结束', 409)
@@ -649,17 +687,17 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
             seen(s, executor_id)
             previous = s.scalar(select(Project).where(Project.claim_hash == hashed))
             if previous:
-                if previous.executor_id != executor_id:
+                if previous.execution_mode != 'computer' or previous.executor_id != executor_id:
                     raise Problem('CLAIM_INVALID', '任务领取凭据无效', 409)
                 return {'project': snapshot(s, previous) if previous.claim_active else None,
                         'already_finished': not previous.claim_active}
             computer = s.get(ProjectExecutor, executor_id) if executor_id else None
             if (computer and not computer.accepting) or setting(s, 'paused') == '1' or s.scalar(select(Project.id).where(
-                    Project.executor_id == executor_id, Project.claim_active.is_(True))):
+                    Project.execution_mode == 'computer', Project.executor_id == executor_id, Project.claim_active.is_(True))):
                 return {'project': None}
             query = (select(Project).join(Actor, Actor.id == Project.user_id)
                      .outerjoin(ProjectMember, ProjectMember.user_id == Project.user_id)
-                     .where(Project.executor_id == executor_id, Project.status == 'queued',
+                     .where(Project.execution_mode == 'computer', Project.executor_id == executor_id, Project.status == 'queued',
                             (Actor.role == 'admin') | ProjectMember.active.is_(True))
                      .order_by(Project.updated_at, Project.id))
             if data.project_ids is not None:
@@ -732,6 +770,7 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
     def manual_delivery(project_id: str, data: DeliveryInput, actor=Depends(admin)):
         with db.write() as s:
             p = owned(s, project_id, actor)
+            computer_project(p)
             if p.claim_active or p.status not in {'queued', 'waiting_input', 'failed'}:
                 raise Problem('STATE_CONFLICT', '请等待当前执行结束，或先提交项目', 409)
             deliver(s, p, data, '管理员')
@@ -745,6 +784,10 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
 
         def check(s):
             p = owned(s, project_id, actor) if actor else claimed(s, project_id, request)
+            if p.execution_mode == 'sub2api':
+                require_direct(actor)
+                if kind != 'input' or not any(name.lower().endswith(ext) for ext in TEXT_EXTENSIONS):
+                    raise Problem('DIRECT_TEXT_ONLY', 'Sub2API 直连支持 UTF-8 文本附件。', 400)
             if kind == 'output' and actor and actor.role != 'admin':
                 raise Problem('FORBIDDEN', '只有制作端可以上传交付文件', 403)
             if p.status == 'cancelled' or p.status == 'completed' and not staged or p.cancel_requested:
@@ -755,13 +798,15 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
 
         async with upload_slot:
             with db.read() as s:
-                check(s)
+                direct_input = check(s).execution_mode == 'sub2api'
             file_id, length, hasher = uid(), 0, hashlib.sha256()
             path = files_dir / file_id
             try:
                 with path.open('xb') as out:
                     async for chunk in request.stream():
                         length += len(chunk)
+                        if direct_input and length > FILE_BYTES:
+                            raise Problem('FILE_TOO_LARGE', '直连文本附件最大 64 KiB。', 413)
                         if length > FILE_LIMIT:
                             raise Problem('FILE_TOO_LARGE', '单个文件不能超过 10 MB', 413)
                         if shutil.disk_usage(files_dir).free < settings.upload_min_free + len(chunk):
@@ -770,6 +815,11 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
                         out.write(chunk)
                 if not length:
                     raise Problem('EMPTY_FILE', '不能上传空文件')
+                if direct_input:
+                    try:
+                        decode_attachment(path.read_bytes())
+                    except Sub2APIError as exc:
+                        raise Problem('DIRECT_TEXT_ONLY', str(exc)) from None
                 with db.write() as s:
                     p = check(s)
                     old = s.scalar(select(ProjectFile).where(ProjectFile.project_id == p.id, ProjectFile.idem_key == key))
@@ -789,7 +839,9 @@ def install_projects(app, db, settings, auth, admin, session_response, throttle)
                                     sha256=hasher.hexdigest(), idem_key=key)
                     s.add(f)
                     if kind == 'input' and not staged:
-                        note(s, p, f'添加附件：{name}', 'attachment', actor.name)
+                        if direct_input:
+                            f.run_hash = 'direct-file:' + f.id
+                        note(s, p, f'添加附件：{name}', 'attachment', actor.name, f.run_hash if direct_input else None)
                     s.flush()
                     result = as_file(f)
                 return result

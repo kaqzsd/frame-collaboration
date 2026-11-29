@@ -1,6 +1,6 @@
 # 帧间 · 项目协作
 
-协作子网站的独立源码仓库：像聊天一样提交文字、文件和修改意见，由获授权的电脑领取任务，再把回复和图片传回网页。
+协作子网站的独立源码仓库：像聊天一样提交文字、文件和修改意见，可由网站后端直接调用 Sub2API 回复，也可交给已授权的制作电脑。
 
 正式站：[projects.zuichenji.cn](https://projects.zuichenji.cn/)。Windows 安装包仍在独立的 [frame-studio-windows](https://github.com/kaqzsd/frame-studio-windows) 仓库发布。
 
@@ -41,6 +41,20 @@ Windows 可用 `py -3.12 -m venv .venv` 替代创建环境命令。打开 <http:
 改前端时，可在另一个已激活环境的终端运行 `cd web && npm run dev`，然后打开 <http://127.0.0.1:5173/projects>；API 转发到本机 8000 端口。
 
 如只想看演示界面，在完成前端构建后运行 `python -m tools.preview_projects`，打开 <http://127.0.0.1:8780/__preview__>。演示使用临时数据和本机登录入口，**只能监听本机，不能发布到公网**。
+
+## 网站后端直接调用 Sub2API
+
+在网站服务进程的私有运行环境注入以下配置，重启网站服务。数据库启动时会执行 0012 增量迁移，既有项目继续使用原来的制作电脑。
+
+| 环境变量 | 用途 |
+| --- | --- |
+| `PLATFORM_SUB2API_API_KEY` | 已有 Sub2API 凭据，由服务端的私有环境文件或秘密管理器提供 |
+| `PLATFORM_SUB2API_MODEL` | 使用当前凭据在网关 `/v1/models` 清单中核对的文本模型 |
+| `PLATFORM_SUB2API_ALLOW_MEMBERS` | 默认 false，仅管理员可用。设为 true 可把站点网关开放给已获准进入项目协作的成员 |
+
+有直连权限的用户登录协作网站，点「新建项目」，选择「Sub2API 直连」，再在项目内发送消息。服务端向 `https://sub2api.zuichenji.cn/v1/responses` 发起请求，凭据保存在服务端。项目聊天会保存回复和模型名，后续消息会带上同一项目的对话历史。网关故障时，用户可以在项目中查看失败状态并重试。
+
+直连支持文字和 UTF-8 文本附件，每个附件上限 64 KiB，对话历史与附件合计 256 KiB。可用于对话、代码和资料分析。需要操作本机文件、运行命令或使用本地 Codex 工具时可选择制作电脑。
 
 ## 在 macOS 上用 Sub2API 领取一个网站任务
 
