@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ArrowUpRight, Check, CheckCheck, ChevronRight, Clock3, Download,
   FileText, FolderKanban, KeyRound, LoaderCircle, LogOut, MessageSquare, Paperclip, Pause,
-  Play, Plus, RefreshCw, Send, ShieldCheck, Sparkles, Users, X } from 'lucide-react'
+  Play, Plus, RefreshCw, Send, ShieldCheck, Sparkles, Trash2, Users, X } from 'lucide-react'
 import { api, ApiError, setActor } from './api'
 import type { Actor } from './types'
 import './projects.css'
@@ -56,8 +56,12 @@ function useSubmissionKey() {
 
 function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { ref.current?.showModal() }, [])
-  return <dialog className="pc pc-modal" ref={ref} onCancel={onClose} aria-label={title}>
+  useEffect(() => {
+    const dialog = ref.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+  return <dialog className="pc pc-modal" ref={ref} onCancel={e => { e.preventDefault(); onClose() }} aria-label={title}>
     <div className="pc-modal-head"><h2>{title}</h2><button type="button" className="pc-icon" aria-label="关闭窗口" onClick={onClose}><X size={20}/></button></div>
     {children}
   </dialog>
@@ -160,7 +164,7 @@ function CreateProject({ run, busy, onSetup, onCreated }: { run: Run; busy: bool
   </form>
 }
 
-function ProjectDetail({ project: p, admin, busy, run, onSetup }: { project: Detail; admin: boolean; busy: boolean; run: Run; onSetup: () => void }) {
+function ProjectDetail({ project: p, admin, busy, run, onSetup, onDelete }: { project: Detail; admin: boolean; busy: boolean; run: Run; onSetup: () => void; onDelete: () => void }) {
   const [message, setMessage] = useState('')
   const [messageVersion, setMessageVersion] = useState(p.version)
   const [files, setFiles] = useState<File[]>([])
@@ -181,6 +185,7 @@ function ProjectDetail({ project: p, admin, busy, run, onSetup }: { project: Det
   const followBottom = useRef(true)
   const base = '/projects/' + p.id
   const cancelled = p.status === 'cancelled' || p.cancel_requested
+  const computerInUse = !direct && (p.status === 'running' || p.connection_lost || p.cancel_requested)
   const outputs = p.files.filter(f => f.kind === 'output')
   useEffect(() => { if (!message && !files.length) setMessageVersion(p.version) }, [p.version, message, files.length])
   useEffect(() => { setExecutorId(computerKey(p.executor_id)) }, [p.executor_id])
@@ -276,6 +281,8 @@ function ProjectDetail({ project: p, admin, busy, run, onSetup }: { project: Det
         {!direct && p.version === 0 && !['running', 'cancelled', 'completed'].includes(p.status) && !p.connection_lost && <form onSubmit={e => { e.preventDefault(); void run(async () => { await post(base + '/executor', { executor_id: executorId === '__legacy__' ? null : executorId }) }, '处理电脑已更新') }}><label>由哪台电脑处理<select value={executorId} onChange={e => setExecutorId(e.target.value)}><option value="" disabled>请选择获准的电脑</option>{!computers.some(x => x.id === p.executor_id) && <option value={computerKey(p.executor_id)} disabled>原电脑未配置或已停止分享</option>}{computers.map(x => <option key={computerKey(x.id)} value={computerKey(x.id)}>{x.label} · {computerState[x.state]}</option>)}</select></label><button className="pc-secondary" disabled={busy || !executorId || executorId === computerKey(p.executor_id)}>使用这台电脑</button><p className="pc-muted">任务将使用所选电脑登录账号的订阅，已制作过的项目保持原电脑。</p></form>}{!direct && <button className="pc-text-button" onClick={onSetup}>接入自己的电脑 / 接受朋友邀请</button>}
         {!cancelled && p.status !== 'completed' && <button className="pc-quiet" disabled={busy} onClick={() => { if (confirm('取消项目并停止处理？已有对话和文件会保留。')) act('cancel') }}>取消项目</button>}
         {p.status === 'failed' && <button className="pc-secondary" disabled={busy} onClick={() => act('retry')}>重试上次需求</button>}
+        <button type="button" className="pc-quiet" disabled={busy || computerInUse} onClick={onDelete}><Trash2 size={15}/>删除项目</button>
+        {computerInUse && <p className="pc-muted">请先停止电脑上的本轮任务，再删除项目。</p>}
         {!direct && admin && p.connection_lost && <div className="pc-warning"><label className="pc-check"><input type="checkbox" checked={stopped} onChange={e => setStopped(e.target.checked)}/>我已核对并停止旧执行进程</label><button className="pc-secondary" disabled={busy || !stopped} onClick={() => act('recover')}>解除执行占用</button></div>}
       </div></details>
       {p.status === 'review' && <button className="pc-quiet" disabled={busy} onClick={() => act('accept')}><CheckCheck size={16}/>标记完成</button>}
@@ -286,7 +293,7 @@ function ProjectDetail({ project: p, admin, busy, run, onSetup }: { project: Det
         const mine = ['request', 'feedback', 'attachment'].includes(m.kind)
         const system = m.kind === 'system'
         const attached = m.kind === 'delivery' ? outputs.filter(f => f.version === m.version) : m.files || []
-        return <article key={m.seq} className={`pc-chat-message ${mine ? 'from-user' : system ? 'from-system' : 'from-assistant'}`}><div className="pc-chat-message-meta"><strong>{system ? '进度' : mine ? admin ? m.author : '你' : 'AI 助手'}</strong>{m.kind === 'delivery' && <span>第 {m.version} 版</span>}{!mine && !system && <span>{m.model || '模型未记录'}{m.reasoning_effort ? ` · 强度：${effortLabels[m.reasoning_effort] || m.reasoning_effort}` : ''}</span>}<time>{date(m.created_at)}</time></div><div className="pc-chat-bubble"><p><MessageText text={m.body}/></p>{attached.length > 0 && <div className="pc-files">{attached.map(fileLink)}</div>}</div></article>
+        return <article key={m.seq} className={`pc-chat-message ${mine ? 'from-user' : system ? 'from-system' : 'from-assistant'}`}><div className="pc-chat-message-meta"><strong>{system ? '进度' : mine ? admin ? m.author : '你' : 'AI 助手'}</strong>{!mine && !system && <span>{m.model || '模型未记录'}{m.reasoning_effort ? ` · 强度：${effortLabels[m.reasoning_effort] || m.reasoning_effort}` : ''}</span>}<time>{date(m.created_at)}</time></div><div className="pc-chat-bubble"><p><MessageText text={m.body}/></p>{attached.length > 0 && <div className="pc-files">{attached.map(fileLink)}</div>}</div></article>
       })}
       {['queued', 'running'].includes(p.status) && <article className="pc-chat-message from-assistant pc-chat-pending"><div className="pc-chat-message-meta"><strong>AI 助手</strong></div><div className="pc-chat-bubble">{p.status === 'running' ? <LoaderCircle className="spin" size={16}/> : <Clock3 size={16}/>}<span>{p.status === 'running' ? '正在处理，请稍等…' : !direct && connection && connection.state !== 'ready' ? `消息已保存：${computerState[connection.state]}。` : p.paused ? '消息已收到，等待恢复接单。' : '消息已收到，正在等待处理。'}</span></div></article>}
       {p.status === 'completed' && <p className="pc-chat-finished"><CheckCheck size={16}/>已标记完成。还需要调整？在下面继续说。</p>}
@@ -314,6 +321,7 @@ export function ProjectsApp() {
   const [tick, setTick] = useState(0)
   const [tab, setTab] = useState('projects')
   const [create, setCreate] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<Pick<Project, 'id' | 'title'> | null>(null)
   const [filter, setFilter] = useState('')
   const [offset, setOffset] = useState(0)
   const [nextOffset, setNextOffset] = useState<number | null>(null)
@@ -321,8 +329,8 @@ export function ProjectsApp() {
   const [selected, setSelected] = useState(() => new URLSearchParams(location.search).get('project') || '')
   const [detail, setDetail] = useState<Detail | null>(null)
   const lock = useRef(false)
-  const identity = (who: Actor) => { setActor(who); updateActor(who); setAccess(null); setItems([]); setDetail(null); setConnectionError('') }
-  const choose = (id: string) => { setSelected(id); setDetail(null); history.replaceState(null, '', '/projects' + (id ? '?project=' + encodeURIComponent(id) : '')) }
+  const identity = (who: Actor) => { setActor(who); updateActor(who); setAccess(null); setItems([]); setDetail(null); setDeleteTarget(null); setConnectionError('') }
+  const choose = (id: string) => { setSelected(id); setDetail(null); setDeleteTarget(null); history.replaceState(null, '', '/projects' + (id ? '?project=' + encodeURIComponent(id) : '')) }
   const run: Run = async (fn, success) => {
     if (lock.current) return false
     lock.current = true; setBusy(true); setError(''); setNotice('')
@@ -342,8 +350,23 @@ export function ProjectsApp() {
     void post<Actor>('/auth/guest').then(identity).catch(e => { setError(e.message); setLoading(false) })
     return () => window.removeEventListener('hashchange', acceptInvite)
   }, [])
+  function deleteProject() {
+    if (!deleteTarget || selected !== deleteTarget.id) return
+    const id = deleteTarget.id
+    void run(async () => {
+      try {
+        const result = await api<{ ok: boolean }>('/projects/' + id, { method: 'DELETE' })
+        if (!result.ok) throw new Error('网站未确认删除，请重试')
+      } catch (e) {
+        // A retry can arrive after the first DELETE committed and its response was lost.
+        if (!(e instanceof ApiError && e.status === 404)) throw e
+      }
+      setItems(current => current.filter(p => p.id !== id))
+      choose('')
+    }, '项目已移除')
+  }
   useEffect(() => {
-    if (!actor) return
+    if (!actor || deleteTarget) return
     let active = true, pending = false
     const refresh = async () => {
       if (pending) return
@@ -364,7 +387,10 @@ export function ProjectsApp() {
             throw e
           }) : Promise.resolve(null),
         ])
-        if (active) { setItems(list.items); setNextOffset(list.next_offset); setDetail(project); setConnectionError('') }
+        if (active) {
+          setItems(list.items); setNextOffset(list.next_offset); setDetail(project); setConnectionError('')
+          if (offset > 0 && !list.items.length) setOffset(Math.max(0, offset - 30))
+        }
       } catch (e) {
         if (active) {
           if (e instanceof ApiError && [401, 403].includes(e.status)) {
@@ -379,7 +405,7 @@ export function ProjectsApp() {
     void refresh()
     const timer = setInterval(() => void refresh(), 5000)
     return () => { active = false; clearInterval(timer) }
-  }, [actor?.id, actor?.csrf, tick, filter, offset, selected])
+  }, [actor?.id, actor?.csrf, tick, filter, offset, selected, deleteTarget])
   const isAdmin = actor?.role === 'admin'
   const viewingDirect = tab === 'projects' && detail?.execution_mode === 'sub2api'
   return <div className={`pc pc-app ${access?.admitted && tab === 'projects' ? 'pc-chat-app' : ''}`}>
@@ -396,11 +422,17 @@ export function ProjectsApp() {
             {items.map(p => <button className={`pc-project-card ${selected === p.id ? 'selected' : ''}`} key={p.id} onClick={() => choose(p.id)}><div><span className={`pc-badge ${p.status}`}>{statusLabel(p)}</span><span className="pc-card-version">{p.version ? 'V' + p.version : '新项目'}</span></div><h3>{p.title}</h3><p>{p.brief || '进入项目，发送第一条需求'}</p><div className="pc-card-foot"><span>{p.execution_mode === 'sub2api' ? 'Sub2API 直连' : isAdmin ? p.owner : kinds[p.kind]}</span><time>{date(p.updated_at)}</time></div></button>)}
             {!items.length && <div className="pc-list-empty"><FolderKanban size={28}/><p>{filter ? '暂无此状态的项目' : '还没有项目'}</p><span>{filter ? '试试其他筛选条件' : '从右上角新建一个开始'}</span></div>}
             {(offset > 0 || nextOffset !== null) && <div className="pc-pagination"><button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 30))}>上一页</button><span>第 {Math.floor(offset / 30) + 1} 页</span><button disabled={nextOffset === null} onClick={() => setOffset(nextOffset!)}>下一页</button></div>}
-          </section>{detail ? <ProjectDetail key={detail.id} project={detail} admin={isAdmin} run={run} busy={busy} onSetup={() => setTab('invitations')}/> : <section className="pc-welcome"><div className="pc-welcome-art"><span className="pc-orbit"/><span className="pc-paper"><FileText size={35}/><i/><i/><i/></span><span className="pc-spark"><Sparkles size={23}/></span><span className="pc-tick"><Check size={22}/></span></div><span className="pc-eyebrow">A LITTLE IDEA. A REAL PROJECT.</span><h2>{selected ? '正在打开项目' : items.length ? '选一个项目，开始对话。' : '第一个想法，就从这里开始。'}</h2><p>{selected ? '正在读取需求与交付记录。' : '发文字、传文件，AI 的回复和成果都会留在项目里。\n需要修改时，接着聊就可以。'}</p>{!selected && <button className="pc-primary" onClick={() => setCreate(true)}><Plus size={17}/>创建我的项目</button>}<div className="pc-welcome-steps"><span><MessageSquare size={17}/>描述需求</span><ChevronRight size={14}/><span><Clock3 size={17}/>等待制作</span><ChevronRight size={14}/><span><CheckCheck size={17}/>查看成果</span></div></section>}</div>
+          </section>{detail ? <ProjectDetail key={detail.id} project={detail} admin={isAdmin} run={run} busy={busy} onSetup={() => setTab('invitations')} onDelete={() => { setError(''); setDeleteTarget({ id: detail.id, title: detail.title }) }}/> : <section className="pc-welcome"><div className="pc-welcome-art"><span className="pc-orbit"/><span className="pc-paper"><FileText size={35}/><i/><i/><i/></span><span className="pc-spark"><Sparkles size={23}/></span><span className="pc-tick"><Check size={22}/></span></div><span className="pc-eyebrow">A LITTLE IDEA. A REAL PROJECT.</span><h2>{selected ? '正在打开项目' : items.length ? '选一个项目，开始对话。' : '第一个想法，就从这里开始。'}</h2><p>{selected ? '正在读取需求与交付记录。' : '发文字、传文件，AI 的回复和成果都会留在项目里。\n需要修改时，接着聊就可以。'}</p>{!selected && <button className="pc-primary" onClick={() => setCreate(true)}><Plus size={17}/>创建我的项目</button>}<div className="pc-welcome-steps"><span><MessageSquare size={17}/>描述需求</span><ChevronRight size={14}/><span><Clock3 size={17}/>等待制作</span><ChevronRight size={14}/><span><CheckCheck size={17}/>查看成果</span></div></section>}</div>
         </>}
         <footer className="pc-footer"><span>帧间 · 把想法变成作品</span><span>邀请制协作空间</span></footer>
       </main>
     </div>}
+    {deleteTarget && <Modal title="删除项目" onClose={() => { if (!busy) { setDeleteTarget(null); setError('') } }}>
+      <p style={{ overflowWrap: 'anywhere' }}>删除「<strong>{deleteTarget.title}</strong>」将永久清除本项目的聊天、附件和成果，无法恢复。</p>
+      {error && <p className="pc-error" role="alert">{error}</p>}
+      <div className="pc-form-foot"><button type="button" autoFocus className="pc-secondary" disabled={busy} onClick={() => { setDeleteTarget(null); setError('') }}>取消</button>
+        <button type="button" className="pc-primary" disabled={busy} onClick={deleteProject}><Trash2 size={16}/>{busy ? '正在删除…' : '确认删除'}</button></div>
+    </Modal>}
     {create && <Modal title="开启一个新项目" onClose={() => { if (!busy) setCreate(false) }}>{error && <p className="pc-error" role="alert">{error}</p>}<CreateProject onSetup={() => { setCreate(false); setTab('invitations') }} busy={busy} run={run} onCreated={p => { setCreate(false); setFilter(''); setOffset(0); choose(p.id) }}/></Modal>}
   </div>
 }

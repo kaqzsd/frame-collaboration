@@ -28,6 +28,7 @@ from .service import ACTIVE_TRANSFER, Problem, Service, artifact_json, digest, v
 from .workflows import WorkflowRegistry
 from .shopping import install_shopping
 from .projects import install_projects
+from .project_files import cleanup_deleted
 from .accounts import install_accounts, login_identity
 
 log = logging.getLogger(__name__)
@@ -161,6 +162,7 @@ def create_app(settings=None):
         while True:
             await asyncio.sleep(30)
             try:
+                await asyncio.to_thread(cleanup_deleted, db, settings.data_dir / 'project-files')
                 for artifact_id in service.maintenance():
                     (uploads / f"{artifact_id}.jpg").unlink(missing_ok=True)
                     (uploads / f"{artifact_id}.part").unlink(missing_ok=True)

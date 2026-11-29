@@ -246,6 +246,10 @@
       "platform_path": "tests/test_accounts.py",
       "baseline_sha256": "18a13b4dbaef8007f29699b0876780004b7e5c9654a929f2c0a1131ed60bbf0d"
     },
+    "tests/test_delete_projects.py": {
+      "platform_path": "tests/test_delete_projects.py",
+      "baseline_sha256": null
+    },
     "tests/test_gui_bridge.py": {
       "platform_path": "tests/test_gui_bridge.py",
       "baseline_sha256": "04e9823ff3dbf435b85659e98b751ca077ac1b81e35e888c225141ed67abbfe6"
